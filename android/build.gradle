@@ -19,3 +19,13 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+
+
+subprojects { subproject ->
+    subproject.plugins.withId("com.android.library") {
+        if (!subproject.plugins.hasPlugin("org.jetbrains.kotlin.android") && subproject.extensions.findByName("kotlin") == null) {
+            subproject.apply plugin: "org.jetbrains.kotlin.android"
+        }
+    }
+}

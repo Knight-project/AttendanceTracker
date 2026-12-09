@@ -36,6 +36,10 @@
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
+	<key>NSCameraUsageDescription</key>
+	<string>Used to photograph your class schedule for automatic import.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Used to select a photo of your class schedule for automatic import.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

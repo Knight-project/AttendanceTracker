@@ -7,7 +7,12 @@ import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
 
 test('renders correctly', async () => {
+  let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
   await ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(<App />);
+    renderer = ReactTestRenderer.create(<App />);
+  });
+  expect(renderer?.toJSON()).not.toBeNull();
+  await ReactTestRenderer.act(() => {
+    renderer?.unmount();
   });
 });

@@ -1,0 +1,55 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!--
+        shadcn/ui-themed icon: zinc-900 (#18181b) background (set in colors.xml).
+        Foreground: zinc-50 (#fafafa) calendar card, zinc-700 (#3f3f46) header band,
+        pure white (#ffffff) check badge and mark.
+    -->
+
+    <!-- Calendar binding rings -->
+    <path
+        android:fillColor="#fafafa"
+        android:pathData="M41,28 C42.66,28 44,29.34 44,31 L44,36 C44,37.66 42.66,39 41,39 C39.34,39 38,37.66 38,36 L38,31 C38,29.34 39.34,28 41,28 Z" />
+    <path
+        android:fillColor="#fafafa"
+        android:pathData="M67,28 C68.66,28 70,29.34 70,31 L70,36 C70,37.66 68.66,39 67,39 C65.34,39 64,37.66 64,36 L64,31 C64,29.34 65.34,28 67,28 Z" />
+
+    <!-- Card body: zinc-50 -->
+    <path
+        android:fillColor="#fafafa"
+        android:pathData="M36,33 L72,33 C74.76,33 77,35.24 77,38 L77,73 C77,75.76 74.76,78 72,78 L36,78 C33.24,78 31,75.76 31,73 L31,38 C31,35.24 33.24,33 36,33 Z" />
+
+    <!-- Header band: zinc-700 (#3f3f46) -->
+    <path
+        android:fillColor="#3f3f46"
+        android:pathData="M36,33 L72,33 C74.76,33 77,35.24 77,38 L77,45 L31,45 L31,38 C31,35.24 33.24,33 36,33 Z" />
+
+    <!-- Content rows: zinc-300 (#d4d4d8) subtle bars -->
+    <path
+        android:fillColor="#d4d4d8"
+        android:pathData="M37,52 h14 a1.5,1.5 0 0 1 0,3 h-14 a1.5,1.5 0 0 1 0,-3 z" />
+    <path
+        android:fillColor="#d4d4d8"
+        android:pathData="M37,59 h10 a1.5,1.5 0 0 1 0,3 h-10 a1.5,1.5 0 0 1 0,-3 z" />
+    <path
+        android:fillColor="#d4d4d8"
+        android:pathData="M37,66 h12 a1.5,1.5 0 0 1 0,3 h-12 a1.5,1.5 0 0 1 0,-3 z" />
+
+    <!-- Check badge circle: zinc-900 (#18181b) with white border -->
+    <path
+        android:fillColor="#fafafa"
+        android:pathData="M64,49 A11.5,11.5 0 1,1 63.99,49 Z" />
+    <path
+        android:fillColor="#18181b"
+        android:pathData="M64,51 A9.5,9.5 0 1,1 63.99,51 Z" />
+
+    <!-- Checkmark: zinc-50 (#fafafa) -->
+    <path
+        android:fillColor="#fafafa"
+        android:strokeColor="#fafafa"
+        android:strokeWidth="1"
+        android:pathData="M59.5,61.0 L62.4,63.9 L69.0,57.3 L70.6,58.9 L62.4,67.1 L57.9,62.6 Z" />
+</vector>

@@ -1,5 +1,16 @@
 This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
 
+# Attendance Tracker
+
+Plan weekly classes, mark attendance, and review progress by semester. Schedules,
+attendance, and preferences are stored locally on the device.
+
+- Set a default class duration and override it for individual classes.
+- Add one-time or recurring days off; canceled sessions are excluded from attendance statistics.
+- Enable local class reminders and optional after-class **Attended / Missed** actions in the schedule or Settings. Notifications require device permission and use the bundled reminder sound.
+- Review missed-class history and estimates for how many future classes are needed to meet the attendance target.
+- Choose light, dark, or system appearance. A short first-run tour is available again from Settings.
+
 # Getting Started
 
 > **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.

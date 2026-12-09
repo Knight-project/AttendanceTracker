@@ -1,11 +1,18 @@
+const path = require('path');
 const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
+const { withNativeWind } = require('nativewind/metro');
 
-/**
- * Metro configuration
- * https://reactnative.dev/docs/metro
- *
- * @type {import('@react-native/metro-config').MetroConfig}
- */
-const config = {};
+const stubPath = path.resolve(__dirname, 'src/stubs/reanimated-stub.js');
 
-module.exports = mergeConfig(getDefaultConfig(__dirname), config);
+const config = mergeConfig(getDefaultConfig(__dirname), {
+  resolver: {
+    resolveRequest: (context, moduleName, platform) => {
+      if (moduleName === 'react-native-reanimated') {
+        return { filePath: stubPath, type: 'sourceFile' };
+      }
+      return context.resolveRequest(context, moduleName, platform);
+    },
+  },
+});
+
+module.exports = withNativeWind(config, { input: './global.css' });
