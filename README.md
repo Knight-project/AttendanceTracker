@@ -1,108 +1,132 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
-
 # Attendance Tracker
 
-Plan weekly classes, mark attendance, and review progress by semester. Schedules,
-attendance, and preferences are stored locally on the device.
+A React Native Android app for students to track class attendance across semesters. All data is stored locally on the device — no account, no internet required.
 
-- Set a default class duration and override it for individual classes.
-- Add one-time or recurring days off; canceled sessions are excluded from attendance statistics.
-- Enable local class reminders and optional after-class **Attended / Missed** actions in the schedule or Settings. Notifications require device permission and use the bundled reminder sound.
-- Review missed-class history and estimates for how many future classes are needed to meet the attendance target.
-- Choose light, dark, or system appearance. A short first-run tour is available again from Settings.
+---
 
-# Getting Started
+## What It Does
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+### Today Screen (Home)
+- Shows all classes scheduled for the selected date.
+- Navigate day-by-day with back/forward buttons.
+- Mark each class as **Attended** or **Missed** with one tap.
+- Cancel a class for that day without deleting it from the schedule.
+- Add a one-off **Extra class** (course name, teacher, time) to any date.
+- Displays a hero card with your current overall attendance percentage and health status (On track / Near target / Below target).
+- First-run tutorial walks through the core features; replay it any time from Settings.
 
-## Step 1: Start Metro
+### Routine Screen (Schedule)
+- View your full weekly class schedule.
+- Filter and sort by day, course name, or time.
+- Add, edit, or delete class entries via a 3-step modal form:
+  - **Step 1**: Course name + teacher name.
+  - **Step 2**: Day of week + start time.
+  - **Step 3**: Duration (preset or custom), reminder before class, after-class check-in toggle, planned total classes.
+- Set recurring **Days Off** (by specific date or by weekday). Days off cancel all classes on those dates and exclude them from attendance statistics.
+- Floating **+** button above the nav bar; form adapts to keyboard.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+### Statistics Screen
+- Overall attendance percentage across all marked classes in the current semester.
+- **Recovery hint**: how many consecutive classes you must attend to reach your target.
+- Missed class history: every missed session listed by course, date, teacher, and time range.
+- **Charts**: attendance distribution by weekday; course performance breakdown.
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+### Semester Screen
+- Manage the active semester: edit name, start date, end date.
+- Close the active semester and start a new one (archives the old one with a snapshot).
+- View all archived semesters with their overall attendance stats.
+- **Export** any semester as a structured Markdown report (shared via the system share sheet): overview table, per-course breakdown, missed class log.
+- Delete archived semesters.
+
+### Settings Screen
+- Set the **attendance threshold** (default 75%; presets + custom input). Used to calculate health status and recovery hints.
+- Set a **default class duration** (presets: 30, 45, 60, 75, 90, 120 min; or type a custom value).
+- **Appearance**: Light, Dark, or System (follows device setting).
+- **Enable class notifications**: request device permission for local reminders.
+- Replay the first-run tutorial.
+
+---
+
+## Notifications
+- Local reminders fire N minutes before each class (set per class in the Routine form).
+- After-class **check-in** notifications deliver Attended / Missed action buttons when a class ends (optional per class, requires notification permission).
+- Uses `@notifee/react-native` with a bundled reminder sound.
+- Notifications are synced automatically when schedules or settings change.
+
+---
+
+## Data Storage
+- All data is stored locally using **MMKV** (`react-native-mmkv`) — fast, synchronous, no network.
+- Storage keys: weekly schedule, attendance records, daily overrides, days off, semester data, app settings.
+- No login, no cloud sync, no analytics.
+
+---
+
+## Tech Stack
+
+| Layer | Library |
+|---|---|
+| Framework | React Native 0.88 / React 19 |
+| Navigation | React Navigation 7 (native stack) |
+| Styling | NativeWind 4 (Tailwind CSS for RN) + shadcn design tokens |
+| Storage | react-native-mmkv 4 |
+| Notifications | @notifee/react-native 9 |
+| Icons | Lucide (via lucide-react-native + react-native-svg) |
+| Language | TypeScript 6 |
+
+---
+
+## Design System
+- **shadcn-style** zinc color scale throughout (zinc-50 → zinc-950).
+- Full dark mode support — every surface, text, border, and icon adapts.
+- `useTheme()` hook exposes resolved token values for imperative color usage.
+- `cn()` utility for conditional NativeWind class merging.
+- Component library: `Card`, `Badge`, `Button`, `Input`, `Separator`, `EmptyState`, `Icon`, `DropdownPicker`, `TimePicker`, `DatePicker`.
+- Lucide icon set (outlined, 2px stroke, consistent sizing).
+
+---
+
+## Project Structure
+
+```
+src/
+├── components/       # Reusable UI components
+├── screens/          # HomeScreen, ScheduleScreen, StatisticsScreen, SemesterScreen, SettingsScreen
+├── services/
+│   ├── storage.ts            # MMKV read/write, data types
+│   ├── attendanceService.ts  # Business logic: stats, schedules, overrides, export
+│   └── notificationService.ts # Local notification scheduling
+├── lib/
+│   ├── theme.ts      # useTheme() hook, color tokens, spacing, typography
+│   └── utils.ts      # cn() class name merger
+├── navigation/       # AppNavigator (native stack)
+├── styles/           # colors.ts token definitions
+└── types/            # TypeScript declaration shims
+```
+
+---
+
+## Building
+
+**Requirements**: Node ≥ 22, JDK 17+ (Android Studio JBR works), Android SDK.
 
 ```sh
-# Using npm
+# Set JVM (Windows — point to Android Studio's bundled JRE)
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+
+# Install dependencies
+npm install
+
+# Start Metro bundler
 npm start
 
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
+# Build + install debug APK on connected device
 npm run android
 
-# OR using Yarn
-yarn android
+# Build release APK
+cd android
+.\gradlew assembleRelease
+# Output: android/app/build/outputs/apk/release/app-release.apk
 ```
 
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+> **Note**: `react-native-svg` requires a full native build. If the app crashes on launch after installing, rebuild the APK — the native module must be compiled in.
