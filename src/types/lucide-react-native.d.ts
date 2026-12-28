@@ -27,4 +27,7 @@ declare module 'lucide-react-native' {
   export const Moon: LucideIcon;
   export const Smartphone: LucideIcon;
   export const BarChart3: LucideIcon;
+  export const Copy: LucideIcon;
+  export const ClipboardPaste: LucideIcon;
+  export const FileJson: LucideIcon;
 }

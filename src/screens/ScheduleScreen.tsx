@@ -9,9 +9,11 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import Clipboard from '@react-native-clipboard/clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useColorScheme } from 'nativewind';
@@ -44,6 +46,13 @@ import {
   requestClassNotificationPermission,
   syncClassNotifications,
 } from '../services/notificationService';
+import {
+  applySchemaMerge,
+  parseRoutineSchema,
+  previewSchemaMerge,
+  SCHEMA_PROMPT_TEMPLATE,
+  SchemaMergePreview,
+} from '../services/schemaService';
 import Header from '../components/Header';
 import Input, { TextInputHandle } from '../components/Input';
 import Button from '../components/Button';
@@ -123,6 +132,14 @@ const ScheduleScreen: React.FC = () => {
     String(new Date().getDay()),
   );
   const [dayOffLabel, setDayOffLabel] = useState('');
+
+  const [showSchemaOptionsModal, setShowSchemaOptionsModal] = useState(false);
+  const [showPasteSchemaModal, setShowPasteSchemaModal] = useState(false);
+  const [schemaInput, setSchemaInput] = useState('');
+  const [schemaErrors, setSchemaErrors] = useState<string[]>([]);
+  const [schemaWarnings, setSchemaWarnings] = useState<string[]>([]);
+  const [schemaPreview, setSchemaPreview] = useState<SchemaMergePreview | null>(null);
+  const [schemaCopied, setSchemaCopied] = useState(false);
 
   const loadSchedules = useCallback(() => {
     setSchedules(getWeeklySchedule());
@@ -410,6 +427,115 @@ const ScheduleScreen: React.FC = () => {
     );
   };
 
+  const openSchemaOptions = () => {
+    setSchemaCopied(false);
+    setShowSchemaOptionsModal(true);
+  };
+
+  const handleCopySchemaPrompt = () => {
+    Clipboard.setString(SCHEMA_PROMPT_TEMPLATE);
+    setSchemaCopied(true);
+    Alert.alert(
+      'Prompt copied',
+      'Paste it into any AI along with your routine PNG, add your classes at the very end, and copy back the JSON response.',
+      [{ text: 'OK', onPress: () => setShowSchemaOptionsModal(false) }],
+    );
+  };
+
+  const openPasteSchemaModal = () => {
+    setShowSchemaOptionsModal(false);
+    setSchemaInput('');
+    setSchemaErrors([]);
+    setSchemaWarnings([]);
+    setSchemaPreview(null);
+    setShowPasteSchemaModal(true);
+  };
+
+  const closePasteSchemaModal = () => {
+    setShowPasteSchemaModal(false);
+    setSchemaPreview(null);
+    setSchemaErrors([]);
+    setSchemaWarnings([]);
+  };
+
+  const handlePasteFromClipboard = async () => {
+    try {
+      const text = await Clipboard.getString();
+      if (!text.trim()) {
+        Alert.alert('Clipboard is empty', 'Copy the AI JSON response first.');
+        return;
+      }
+      setSchemaInput(text);
+      setSchemaErrors([]);
+      setSchemaWarnings([]);
+    } catch {
+      Alert.alert(
+        'Could not read clipboard',
+        'Long-press inside the text box and tap Paste instead.',
+      );
+    }
+  };
+
+  const handlePreviewSchema = () => {
+    const parsed = parseRoutineSchema(schemaInput);
+    if (!parsed.ok) {
+      setSchemaErrors(parsed.errors);
+      setSchemaWarnings(parsed.warnings);
+      setSchemaPreview(null);
+      return;
+    }
+    setSchemaErrors([]);
+    setSchemaWarnings(parsed.warnings);
+    setSchemaPreview(previewSchemaMerge(parsed.classes));
+  };
+
+  const handleApplySchema = async () => {
+    if (!schemaPreview) {
+      return;
+    }
+    try {
+      const next = applySchemaMerge(schemaPreview);
+      setSchedules(next);
+      const hasAnyReminders = next.some(
+        cls => cls.reminderMinutesBefore != null || cls.checkInReminderEnabled,
+      );
+      if (hasAnyReminders) {
+        const permissionGranted = await requestClassNotificationPermission();
+        if (!permissionGranted) {
+          Alert.alert(
+            'Notifications are off',
+            'Your routine was updated, but reminders need notification permission on this device.',
+          );
+        }
+      }
+      await syncClassNotifications();
+      const summaryParts: string[] = [];
+      if (schemaPreview.added.length > 0) {
+        summaryParts.push(`${schemaPreview.added.length} added`);
+      }
+      if (schemaPreview.updated.length > 0) {
+        summaryParts.push(`${schemaPreview.updated.length} updated`);
+      }
+      if (schemaPreview.removedCourses.length > 0) {
+        summaryParts.push(
+          `${schemaPreview.removedCourses.length} removed (records kept)`,
+        );
+      }
+      closePasteSchemaModal();
+      Alert.alert(
+        'Routine updated',
+        summaryParts.length > 0
+          ? summaryParts.join(' · ')
+          : 'All classes are already up to date.',
+      );
+    } catch (error) {
+      Alert.alert(
+        'Could not apply schema',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    }
+  };
+
   const groupedDaysOff = useMemo(
     () => groupConsecutiveDaysOff(daysOff),
     [daysOff],
@@ -652,11 +778,52 @@ const ScheduleScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      {/* Floating Add Class button — sits above the nav bar, doesn't cover list items */}
+      {/* Floating Add Schema + Add Class buttons — stacked above the nav bar */}
       <View
         pointerEvents="box-none"
-        style={{ position: 'absolute', bottom: 100, right: 16, left: 16, alignItems: 'flex-end' }}
+        style={{
+          position: 'absolute',
+          bottom: 100,
+          right: 16,
+          left: 16,
+          alignItems: 'flex-end',
+          gap: 10,
+        }}
       >
+        <TouchableOpacity
+          onPress={openSchemaOptions}
+          accessibilityRole="button"
+          accessibilityLabel="Add schema"
+          activeOpacity={0.85}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: isDark ? '#27272a' : '#ffffff',
+            borderColor: isDark ? '#3f3f46' : '#e4e4e7',
+            borderWidth: 1,
+            borderRadius: 999,
+            paddingVertical: 11,
+            paddingHorizontal: 18,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: 0.14,
+            shadowRadius: 8,
+            elevation: 4,
+          }}
+        >
+          <Icon name="schema" size={15} color={isDark ? '#fafafa' : '#18181b'} />
+          <Text
+            style={{
+              fontSize: 13,
+              fontWeight: '700',
+              color: isDark ? '#fafafa' : '#18181b',
+              marginLeft: 6,
+            }}
+          >
+            Add schema
+          </Text>
+        </TouchableOpacity>
+
         <TouchableOpacity
           onPress={openAddClassModal}
           accessibilityRole="button"
@@ -682,6 +849,341 @@ const ScheduleScreen: React.FC = () => {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Add Schema Options Popup */}
+      <Modal
+        visible={showSchemaOptionsModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSchemaOptionsModal(false)}
+      >
+        <Pressable
+          onPress={() => setShowSchemaOptionsModal(false)}
+          className="flex-1 bg-black/50 justify-center px-5"
+        >
+          <Pressable
+            onPress={() => {}}
+            className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5"
+          >
+            <View className="flex-row items-center justify-between mb-1">
+              <Text className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+                Import routine schema
+              </Text>
+              <TouchableOpacity
+                onPress={() => setShowSchemaOptionsModal(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close schema menu"
+                className="w-8 h-8 rounded-md bg-zinc-100 dark:bg-zinc-800 items-center justify-center"
+              >
+                <Icon name="close" size={15} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+            <Text className="text-xs text-zinc-500 dark:text-zinc-400 mb-4 leading-relaxed">
+              Use any AI app to convert your routine PNG into a JSON schema, then paste it here to populate or update your classes without losing past attendance.
+            </Text>
+
+            <TouchableOpacity
+              onPress={handleCopySchemaPrompt}
+              accessibilityRole="button"
+              accessibilityLabel="Copy schema prompt"
+              activeOpacity={0.85}
+              className="flex-row items-start p-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 mb-3"
+            >
+              <View className="w-9 h-9 rounded-lg bg-zinc-900 dark:bg-zinc-50 items-center justify-center mr-3 mt-0.5">
+                <Icon
+                  name={schemaCopied ? 'check' : 'copy'}
+                  size={16}
+                  color={isDark ? '#18181b' : '#fafafa'}
+                />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                  {schemaCopied ? 'Prompt copied!' : 'Copy schema prompt'}
+                </Text>
+                <Text className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                  Paste in ChatGPT/Gemini/Claude with your routine PNG, type your classes at the very end, and copy back the JSON. Defaults: 5 min reminder + check-in ON.
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={openPasteSchemaModal}
+              accessibilityRole="button"
+              accessibilityLabel="Paste schema"
+              activeOpacity={0.85}
+              className="flex-row items-start p-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60"
+            >
+              <View className="w-9 h-9 rounded-lg bg-zinc-200 dark:bg-zinc-700 items-center justify-center mr-3 mt-0.5">
+                <Icon
+                  name="paste"
+                  size={16}
+                  color={isDark ? '#fafafa' : '#18181b'}
+                />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                  Paste schema
+                </Text>
+                <Text className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                  Extra text around the JSON is ignored automatically. Existing progress is matched by course name and preserved.
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Paste & Preview Schema Modal */}
+      <Modal
+        visible={showPasteSchemaModal}
+        transparent
+        animationType="slide"
+        onRequestClose={closePasteSchemaModal}
+      >
+        <View style={styles.modalOuter}>
+          <Pressable
+            onPress={closePasteSchemaModal}
+            style={StyleSheet.absoluteFill}
+            className="bg-black/50"
+          />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalKav}
+          >
+            <View
+              style={styles.modalSheet}
+              className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 px-5 pt-4 pb-6"
+            >
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                <View className="flex-row items-center justify-between mb-1">
+                  <Text className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+                    {schemaPreview ? 'Review changes' : 'Paste schema'}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={closePasteSchemaModal}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close paste schema"
+                    className="w-8 h-8 rounded-md bg-zinc-100 dark:bg-zinc-800 items-center justify-center"
+                  >
+                    <Icon name="close" size={15} color="#71717a" />
+                  </TouchableOpacity>
+                </View>
+
+                {!schemaPreview ? (
+                  <>
+                    <Text className="text-xs text-zinc-500 dark:text-zinc-400 mb-3 leading-relaxed">
+                      Paste the full response from your AI. Surrounding text and markdown fences are stripped automatically.
+                    </Text>
+
+                    <View className="flex-row justify-end mb-2">
+                      <TouchableOpacity
+                        onPress={handlePasteFromClipboard}
+                        accessibilityRole="button"
+                        className="flex-row items-center px-3 py-1.5 rounded-md bg-zinc-100 dark:bg-zinc-800"
+                      >
+                        <Icon
+                          name="paste"
+                          size={13}
+                          color={isDark ? '#fafafa' : '#18181b'}
+                        />
+                        <Text className="text-xs font-medium text-zinc-900 dark:text-zinc-50 ml-1.5">
+                          Paste from clipboard
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <TextInput
+                      value={schemaInput}
+                      onChangeText={text => {
+                        setSchemaInput(text);
+                        if (schemaErrors.length > 0) {
+                          setSchemaErrors([]);
+                        }
+                      }}
+                      placeholder={'{\n  "classes": [\n    {\n      "courseName": "CSE 101",\n      "dayOfWeek": 1,\n      "time": "09:00",\n      "durationMinutes": 90\n    }\n  ]\n}'}
+                      placeholderTextColor="#a1a1aa"
+                      multiline
+                      textAlignVertical="top"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={styles.schemaTextInput}
+                      className="border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-2.5 text-xs text-zinc-900 dark:text-zinc-50 bg-zinc-50 dark:bg-zinc-950 mb-3"
+                    />
+
+                    {schemaErrors.length > 0 ? (
+                      <View className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 p-3 mb-3">
+                        {schemaErrors.map((err, idx) => (
+                          <Text
+                            key={`${err}-${idx}`}
+                            className="text-xs text-red-700 dark:text-red-300 leading-relaxed"
+                          >
+                            • {err}
+                          </Text>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    <View className="flex-row gap-2 mt-1">
+                      <Button
+                        title="Cancel"
+                        variant="secondary"
+                        onPress={closePasteSchemaModal}
+                        className="flex-1"
+                      />
+                      <Button
+                        title="Preview changes"
+                        onPress={handlePreviewSchema}
+                        className="flex-1"
+                        icon="check"
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Text className="text-xs text-zinc-500 dark:text-zinc-400 mb-3 leading-relaxed">
+                      Courses are matched by name so your attendance history stays intact.
+                    </Text>
+
+                    <View className="flex-row flex-wrap gap-2 mb-3">
+                      <View className="px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900">
+                        <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                          {schemaPreview.added.length} added
+                        </Text>
+                      </View>
+                      <View className="px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900">
+                        <Text className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+                          {schemaPreview.updated.length} updated
+                        </Text>
+                      </View>
+                      <View className="px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-800">
+                        <Text className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                          {schemaPreview.unchanged.length} unchanged
+                        </Text>
+                      </View>
+                      {schemaPreview.removedCourses.length > 0 ? (
+                        <View className="px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900">
+                          <Text className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                            {schemaPreview.removedCourses.length} removed
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    {schemaWarnings.length > 0 ? (
+                      <View className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 p-3 mb-3">
+                        {schemaWarnings.map((warn, idx) => (
+                          <Text
+                            key={`${warn}-${idx}`}
+                            className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed"
+                          >
+                            • {warn}
+                          </Text>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    <View className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden mb-4">
+                      {schemaPreview.nextSchedules.map((cls, idx) => {
+                        const isAdded = schemaPreview.added.some(
+                          a =>
+                            a.courseName === cls.courseName &&
+                            a.dayOfWeek === cls.dayOfWeek &&
+                            a.time === cls.time,
+                        );
+                        const isUpdated = schemaPreview.updated.some(
+                          u => u.existing.id === cls.id,
+                        );
+                        const tag = isAdded
+                          ? 'New'
+                          : isUpdated
+                            ? 'Updated'
+                            : 'Same';
+                        return (
+                          <View
+                            key={cls.id}
+                            className={`flex-row items-center justify-between px-3 py-2.5 ${
+                              idx > 0
+                                ? 'border-t border-zinc-100 dark:border-zinc-800'
+                                : ''
+                            }`}
+                          >
+                            <View className="flex-1 mr-2">
+                              <Text className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                                {cls.courseName}
+                              </Text>
+                              <Text className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                {SHORT_DAYS_OF_WEEK[cls.dayOfWeek]} ·{' '}
+                                {formatTimeDisplay(cls.time)} ·{' '}
+                                {cls.durationMinutes ?? 60}m
+                                {cls.reminderMinutesBefore != null
+                                  ? ` · ${cls.reminderMinutesBefore}m`
+                                  : ''}
+                                {cls.checkInReminderEnabled ? ' · Check-in' : ''}
+                              </Text>
+                            </View>
+                            <Text
+                              className={`text-[11px] font-semibold ${
+                                isAdded
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : isUpdated
+                                    ? 'text-blue-600 dark:text-blue-400'
+                                    : 'text-zinc-400 dark:text-zinc-500'
+                              }`}
+                            >
+                              {tag}
+                            </Text>
+                          </View>
+                        );
+                      })}
+
+                      {schemaPreview.removedCourses.map(course => (
+                        <View
+                          key={`removed-${course.courseName}`}
+                          className="flex-row items-center justify-between px-3 py-2.5 border-t border-zinc-100 dark:border-zinc-800 bg-amber-50/50 dark:bg-amber-950/20"
+                        >
+                          <View className="flex-1 mr-2">
+                            <Text className="text-sm font-medium text-zinc-700 dark:text-zinc-300 line-through">
+                              {course.courseName}
+                            </Text>
+                            <Text className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
+                              Slot removed
+                              {course.preservedRecordsCount > 0
+                                ? ` · ${course.preservedRecordsCount} record${course.preservedRecordsCount === 1 ? '' : 's'} kept for stats`
+                                : ''}
+                            </Text>
+                          </View>
+                          <Text className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                            Removed
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+
+                    <View className="flex-row gap-2">
+                      <Button
+                        title="Back"
+                        variant="secondary"
+                        onPress={() => setSchemaPreview(null)}
+                        className="flex-1"
+                        icon="back"
+                      />
+                      <Button
+                        title="Apply schema"
+                        onPress={handleApplySchema}
+                        className="flex-1"
+                        icon="check"
+                      />
+                    </View>
+                  </>
+                )}
+              </ScrollView>
+            </View>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
 
       {/* Add / Edit Class Modal — keyboard-aware, centers then shifts up */}
       <Modal
@@ -1102,7 +1604,7 @@ const ScheduleScreen: React.FC = () => {
 const styles = StyleSheet.create({
   scrollContent: {
     paddingTop: 16,
-    paddingBottom: 160, // extra room for the floating FAB + nav bar
+    paddingBottom: 210, // extra room for stacked Add schema + Add class FABs + nav bar
   },
   modalOuter: {
     flex: 1,
@@ -1116,6 +1618,11 @@ const styles = StyleSheet.create({
   modalSheet: {
     width: '100%',
     maxHeight: '85%',
+  },
+  schemaTextInput: {
+    minHeight: 160,
+    maxHeight: 260,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
   },
 });
 

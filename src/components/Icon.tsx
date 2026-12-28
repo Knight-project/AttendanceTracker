@@ -23,6 +23,9 @@ import {
   Moon,
   Smartphone,
   BarChart3,
+  Copy,
+  ClipboardPaste,
+  FileJson,
 } from 'lucide-react-native';
 
 export type IconName =
@@ -45,6 +48,9 @@ export type IconName =
   | 'moon'
   | 'device'
   | 'chart'
+  | 'copy'
+  | 'paste'
+  | 'schema'
   | 'next';
 
 interface IconProps {
@@ -77,6 +83,9 @@ const ICON_MAP: Record<IconName, LucideComponent> = {
   moon: Moon,
   device: Smartphone,
   chart: BarChart3,
+  copy: Copy,
+  paste: ClipboardPaste,
+  schema: FileJson,
 };
 
 const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#18181b' }) => {
