@@ -8,4 +8,6 @@ module.exports = {
   cancelAnimation: () => {},
   runOnJS: (fn) => fn,
   runOnUI: (fn) => fn,
+  scheduleOnUI: (fn) => fn,
+  scheduleOnRN: (fn) => fn,
 };

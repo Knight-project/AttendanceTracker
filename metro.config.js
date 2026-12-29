@@ -7,7 +7,11 @@ const stubPath = path.resolve(__dirname, 'src/stubs/reanimated-stub.js');
 const config = mergeConfig(getDefaultConfig(__dirname), {
   resolver: {
     resolveRequest: (context, moduleName, platform) => {
-      if (moduleName === 'react-native-reanimated') {
+      if (
+        moduleName === 'react-native-reanimated' ||
+        moduleName === 'react-native-worklets' ||
+        moduleName.startsWith('react-native-worklets/')
+      ) {
         return { filePath: stubPath, type: 'sourceFile' };
       }
       return context.resolveRequest(context, moduleName, platform);
