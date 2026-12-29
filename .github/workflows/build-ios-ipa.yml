@@ -46,7 +46,9 @@ jobs:
       - name: Build unsigned archive
         env:
           ARCHIVE_PATH: ${{ runner.temp }}/AttendanceTracker.xcarchive
+          LOG_PATH: ${{ runner.temp }}/xcodebuild.log
         run: |
+          set -o pipefail
           xcodebuild \
             -workspace ios/AttendanceTracker.xcworkspace \
             -scheme AttendanceTracker \
@@ -58,7 +60,20 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            archive
+            archive 2>&1 | tee "$LOG_PATH" || {
+              echo "::group::Extracted xcodebuild errors"
+              grep -nE "(\berror:|Undefined symbol|BUILD FAILED|ARCHIVE FAILED|Command .+ failed)" "$LOG_PATH" | tail -n 80 || true
+              echo "::endgroup::"
+              exit 65
+            }
+
+      - name: Upload xcodebuild log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-failure-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          retention-days: 7
 
       - name: Package IPA
         env:
