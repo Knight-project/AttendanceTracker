@@ -1,0 +1,95 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'IPA'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build unsigned iOS IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Set up Ruby & CocoaPods
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Install iOS Pods
+        working-directory: ios
+        run: |
+          if [ -f ../Gemfile ]; then
+            bundle exec pod install --repo-update
+          else
+            pod install --repo-update
+          fi
+
+      - name: Build unsigned archive
+        env:
+          ARCHIVE_PATH: ${{ runner.temp }}/AttendanceTracker.xcarchive
+        run: |
+          xcodebuild \
+            -workspace ios/AttendanceTracker.xcworkspace \
+            -scheme AttendanceTracker \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            archive
+
+      - name: Package IPA
+        env:
+          ARCHIVE_PATH: ${{ runner.temp }}/AttendanceTracker.xcarchive
+          IPA_DIR: ${{ runner.temp }}/ipa
+          IPA_PATH: ${{ runner.temp }}/AttendanceTracker.ipa
+        run: |
+          rm -rf "$IPA_DIR" "$IPA_PATH"
+          mkdir -p "$IPA_DIR/Payload"
+          cp -R "$ARCHIVE_PATH/Products/Applications/AttendanceTracker.app" "$IPA_DIR/Payload/"
+          cd "$IPA_DIR"
+          zip -r "$IPA_PATH" Payload
+          ls -lh "$IPA_PATH"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AttendanceTracker-iOS-IPA
+          path: ${{ runner.temp }}/AttendanceTracker.ipa
+          retention-days: 30
+
+      - name: Publish IPA release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: IPA
+          name: iOS Build (IPA)
+          body: |
+            Unsigned iOS build (`AttendanceTracker.ipa`) generated automatically via GitHub Actions.
+
+            - Commit: `${{ github.sha }}`
+            - Note: This `.ipa` is unsigned and must be sideloaded with a signing tool (e.g. AltStore, SideStore, Sideloadly, or TrollStore).
+          draft: false
+          prerelease: false
+          files: ${{ runner.temp }}/AttendanceTracker.ipa
