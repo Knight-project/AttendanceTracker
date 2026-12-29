@@ -8,6 +8,17 @@ require Pod::Executable.execute_command('node', ['-p',
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
+# Reanimated/worklets are intentionally stubbed out in metro.config.js & babel.config.js;
+# react-native-worklets is only present transitively via nativewind -> react-native-reanimated.
+# Disable RNGestureHandler's optional RNWorklets integration so iOS doesn't require
+# ungenerated rnworklets codegen headers.
+require_relative '../node_modules/react-native-gesture-handler/scripts/gesture_handler_utils'
+module GestureHandlerUtils
+  def self.react_native_worklets_supports_stable_api
+    false
+  end
+end
+
 linkage = ENV['USE_FRAMEWORKS']
 if linkage != nil
   Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
@@ -16,7 +27,6 @@ end
 
 target 'AttendanceTracker' do
   config = use_native_modules!
-  pod 'RNWorklets', :path => '../node_modules/react-native-worklets'
 
   use_react_native!(
     :path => config[:reactNativePath],
